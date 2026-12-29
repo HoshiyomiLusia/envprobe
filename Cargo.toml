@@ -1,6 +1,6 @@
 [package]
 name = "envprobe"
-version = "0.1.1"
+version = "0.1.2"
 edition = "2021"
 rust-version = "1.88"
 description = "Inventory the developer tools, services, and language runtimes (with versions) on a macOS, Linux, or Windows machine."

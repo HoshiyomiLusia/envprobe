@@ -337,8 +337,11 @@ fn backup_path(current: &Path) -> PathBuf {
     current.with_extension("old")
 }
 
+/// Remove the `envprobe.old` left next to the running binary by a previous Windows
+/// update (the old exe stays locked until its process exits, so it is cleaned on a
+/// later run). Best-effort: a missing or still-locked file is ignored.
 #[cfg(windows)]
-fn cleanup_stale_backup() {
+pub fn cleanup_stale_backup() {
     if let Ok(current) = env::current_exe() {
         let _ = fs::remove_file(backup_path(&current));
     }

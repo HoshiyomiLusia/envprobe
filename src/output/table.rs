@@ -3,7 +3,7 @@ use crate::model::{Finding, FindingKind, HostInfo, Status};
 use crate::probe::global_pkgs::Inventory;
 use comfy_table::{
     presets::{ASCII_FULL, UTF8_FULL},
-    Cell, Color, ContentArrangement, Table,
+    Cell, Color, ContentArrangement, Table, TableComponent,
 };
 use std::fmt::Write;
 
@@ -33,6 +33,11 @@ pub fn render(
             .load_preset(preset)
             .set_content_arrangement(ContentArrangement::Dynamic)
             .set_header(columns);
+        // ASCII_FULL draws the header separator as one solid line; give it the same
+        // column crossings as the top and bottom borders so all three lines match.
+        if ascii {
+            table.set_style(TableComponent::MiddleHeaderIntersections, '+');
+        }
 
         for f in items {
             let mut row = vec![
@@ -69,6 +74,9 @@ pub fn render(
             .load_preset(preset)
             .set_content_arrangement(ContentArrangement::Dynamic)
             .set_header(["Package", "Version"]);
+        if ascii {
+            table.set_style(TableComponent::MiddleHeaderIntersections, '+');
+        }
         for (name, version) in &inventory.packages {
             table.add_row([name, version]);
         }
