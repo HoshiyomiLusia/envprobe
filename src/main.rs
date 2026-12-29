@@ -2,6 +2,7 @@ use anyhow::{Context, Result};
 use clap::{Parser, Subcommand};
 use futures::{stream, StreamExt};
 use std::collections::HashSet;
+use std::io::IsTerminal;
 use std::path::PathBuf;
 use std::process::ExitCode;
 
@@ -258,14 +259,19 @@ fn render_inventory(
             packages.unwrap_or_default(),
         ))
     } else {
-        let color = !cli.no_color
-            && cli.output.is_none()
+        // Box-drawing glyphs and color only when writing to a real terminal;
+        // piped or redirected output is plain ASCII, which a legacy Windows code
+        // page (e.g. GBK on PowerShell 5.1) can't mangle.
+        let terminal = cli.output.is_none() && std::io::stdout().is_terminal();
+        let color = terminal
+            && !cli.no_color
             && !std::env::var_os("NO_COLOR").is_some_and(|s| !s.is_empty());
         Ok(output::table::render(
             &host,
             &findings,
             cli.verbose,
             color,
+            !terminal,
             packages.unwrap_or_default(),
         ))
     }

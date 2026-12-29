@@ -7,6 +7,11 @@
 # Environment variables:
 #   ENVPROBE_VERSION     Specific version to install (e.g. v0.1.0). Default: latest.
 #   ENVPROBE_INSTALL_DIR Override install directory. Default: /usr/local/bin, else ~/.local/bin.
+#                        When set, the installer does not touch any shell startup file;
+#                        add the directory to PATH yourself.
+#
+# By default (ENVPROBE_INSTALL_DIR unset) the installer may add one PATH line to a
+# shell startup file and prints which file it changed and how to undo it.
 
 set -eu
 
@@ -168,9 +173,16 @@ ensure_on_path() {
             return
             ;;
     esac
+    # A custom install dir means the user manages PATH; don't edit their startup files.
+    if [ -n "${ENVPROBE_INSTALL_DIR:-}" ]; then
+        info "${install_dir} is not on your PATH. Add it, then run envprobe:"
+        info "  export PATH=\"${install_dir}:\$PATH\""
+        return
+    fi
     written=$(persist_path "$install_dir")
     if [ -n "$written" ]; then
-        info "Added ${install_dir} to your PATH in ${written}."
+        info "Added a PATH line to: ${written}"
+        info "To undo, delete the '# Added by envprobe installer' line and the line after it there."
         info "Open a new terminal (or run: export PATH=\"${install_dir}:\$PATH\"), then run: envprobe"
     else
         info "Run this once to use envprobe, then run envprobe:"

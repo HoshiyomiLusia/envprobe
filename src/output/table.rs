@@ -1,7 +1,10 @@
 use super::{groups, memory, source, version};
 use crate::model::{Finding, FindingKind, HostInfo, Status};
 use crate::probe::global_pkgs::Inventory;
-use comfy_table::{presets::UTF8_FULL, Cell, Color, ContentArrangement, Table};
+use comfy_table::{
+    presets::{ASCII_FULL, UTF8_FULL},
+    Cell, Color, ContentArrangement, Table,
+};
 use std::fmt::Write;
 
 pub fn render(
@@ -9,9 +12,12 @@ pub fn render(
     findings: &[Finding],
     verbose: bool,
     color: bool,
+    ascii: bool,
     inventories: &[Inventory],
 ) -> String {
-    let mut out = header(host);
+    let preset = if ascii { ASCII_FULL } else { UTF8_FULL };
+    let dash = if ascii { "-" } else { "—" };
+    let mut out = header(host, ascii);
     let categories = groups(findings, verbose);
     if categories.is_empty() {
         out.push_str("No tools detected.\n");
@@ -24,7 +30,7 @@ pub fn render(
             columns.push("Path");
         }
         table
-            .load_preset(UTF8_FULL)
+            .load_preset(preset)
             .set_content_arrangement(ContentArrangement::Dynamic)
             .set_header(columns);
 
@@ -55,12 +61,12 @@ pub fn render(
             .unwrap_or_else(|| "unknown".into());
         writeln!(
             out,
-            "Global packages ({}) — {dir}",
+            "Global packages ({}) {dash} {dir}",
             inventory.manager.name()
         )
         .unwrap();
         table
-            .load_preset(UTF8_FULL)
+            .load_preset(preset)
             .set_content_arrangement(ContentArrangement::Dynamic)
             .set_header(["Package", "Version"]);
         for (name, version) in &inventory.packages {
@@ -71,14 +77,15 @@ pub fn render(
     out
 }
 
-fn header(host: &HostInfo) -> String {
-    let mut out = format!("envprobe — {}", host.os);
+fn header(host: &HostInfo, ascii: bool) -> String {
+    let (dash, dot) = if ascii { ("-", "|") } else { ("—", "·") };
+    let mut out = format!("envprobe {dash} {}", host.os);
     if let Some(version) = &host.os_version {
         write!(out, " {version}").unwrap();
     }
     write!(out, " {} on {}", host.arch, host.hostname).unwrap();
     if let Some(kernel) = &host.kernel {
-        write!(out, " · kernel {kernel}").unwrap();
+        write!(out, " {dot} kernel {kernel}").unwrap();
     }
 
     out = out.replace(['\r', '\n'], " ");
@@ -100,10 +107,11 @@ fn header(host: &HostInfo) -> String {
     if let Some(virt) = &host.virtualization {
         environment.push(virt.clone());
     }
+    let join = format!(" {dot} ");
     for line in [hardware, environment] {
         if !line.is_empty() {
             out.push('\n');
-            out.push_str(&line.join(" · ").replace(['\r', '\n'], " "));
+            out.push_str(&line.join(&join).replace(['\r', '\n'], " "));
         }
     }
     out.push_str("\n\n");
