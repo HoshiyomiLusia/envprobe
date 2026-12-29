@@ -33,10 +33,8 @@ pub fn render(
             .load_preset(preset)
             .set_content_arrangement(ContentArrangement::Dynamic)
             .set_header(columns);
-        // ASCII_FULL draws the header separator as one solid line; give it the same
-        // column crossings as the top and bottom borders so all three lines match.
         if ascii {
-            table.set_style(TableComponent::MiddleHeaderIntersections, '+');
+            match_ascii_borders(&mut table);
         }
 
         for f in items {
@@ -75,7 +73,7 @@ pub fn render(
             .set_content_arrangement(ContentArrangement::Dynamic)
             .set_header(["Package", "Version"]);
         if ascii {
-            table.set_style(TableComponent::MiddleHeaderIntersections, '+');
+            match_ascii_borders(&mut table);
         }
         for (name, version) in &inventory.packages {
             table.add_row([name, version]);
@@ -83,6 +81,16 @@ pub fn render(
         writeln!(out, "{table}\n").unwrap();
     }
     out
+}
+
+// ASCII_FULL ends every horizontal line except the top/bottom border with '|' and
+// draws the header separator as one solid bar. Give them all the same '+' ends and
+// crossings as the top and bottom borders so every line in the table lines up.
+fn match_ascii_borders(table: &mut Table) {
+    table
+        .set_style(TableComponent::MiddleHeaderIntersections, '+')
+        .set_style(TableComponent::LeftBorderIntersections, '+')
+        .set_style(TableComponent::RightBorderIntersections, '+');
 }
 
 fn header(host: &HostInfo, ascii: bool) -> String {

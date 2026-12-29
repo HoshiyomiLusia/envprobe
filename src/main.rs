@@ -126,12 +126,13 @@ fn parse_positive_u64(value: &str) -> std::result::Result<u64, String> {
 
 #[tokio::main]
 async fn main() -> Result<ExitCode> {
-    let cli = Cli::parse();
-
     // On Windows an update leaves the previous exe as envprobe.old (locked until the
-    // updating process exits); clear it on the next run so it doesn't linger.
+    // updating process exits); clear it on the next run so it doesn't linger. Before
+    // arg parsing so even `--version`/`--help` (clap exits early) still clears it.
     #[cfg(windows)]
     self_update::cleanup_stale_backup();
+
+    let cli = Cli::parse();
 
     if let Some(command) = cli.command {
         match command {
