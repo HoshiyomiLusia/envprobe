@@ -33,17 +33,35 @@ function Resolve-InstallDir {
     return (Join-Path $env:LOCALAPPDATA 'Programs\envprobe')
 }
 
+function Send-SettingChange {
+    if (-not ('EnvTools.Native' -as [type])) {
+        Add-Type -Namespace EnvTools -Name Native -MemberDefinition @'
+[System.Runtime.InteropServices.DllImport("user32.dll", SetLastError = true, CharSet = System.Runtime.InteropServices.CharSet.Auto)]
+public static extern System.IntPtr SendMessageTimeout(System.IntPtr hWnd, uint Msg, System.IntPtr wParam, string lParam, uint fuFlags, uint uTimeout, out System.UIntPtr lpdwResult);
+'@
+    }
+    $result = [System.UIntPtr]::Zero
+    [void][EnvTools.Native]::SendMessageTimeout([System.IntPtr]0xffff, 0x1A, [System.IntPtr]::Zero, 'Environment', 2, 5000, [ref]$result)
+}
+
 function Add-ToUserPath {
     param([string]$Dir)
-    $userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
-    $parts = @()
-    if ($userPath) { $parts = $userPath -split ';' | Where-Object { $_ -ne '' } }
-    if ($parts -notcontains $Dir) {
-        $newPath = (@($parts) + $Dir) -join ';'
-        [Environment]::SetEnvironmentVariable('Path', $newPath, 'User')
-        return $true
+    # Read and write through the registry so an existing REG_EXPAND_SZ Path keeps
+    # that type and its %VAR% entries are not frozen to their expanded values, which
+    # [Environment]::SetEnvironmentVariable would do by rewriting Path as REG_SZ.
+    $key = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('Environment', $true)
+    try {
+        $current = [string]$key.GetValue('Path', '', [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)
+        $parts = @($current -split ';' | Where-Object { $_ -ne '' })
+        if ($parts -contains $Dir) { return $false }
+        $new = (@($parts) + $Dir) -join ';'
+        $key.SetValue('Path', $new, [Microsoft.Win32.RegistryValueKind]::ExpandString)
     }
-    return $false
+    finally {
+        if ($key) { $key.Dispose() }
+    }
+    Send-SettingChange
+    return $true
 }
 
 # Only x86_64 Windows binaries are published; they run on ARM via emulation.
@@ -63,8 +81,13 @@ try {
     Invoke-WebRequest -Uri $assetUrl -OutFile $zip -UseBasicParsing
 
     Write-Host "Verifying SHA-256 ..."
-    $checksumText = (Invoke-WebRequest -Uri $checksumUrl -UseBasicParsing).Content
-    $expected = (($checksumText.Trim()) -split '\s+')[0].ToLower()
+    # GitHub serves the .sha256 asset as application/octet-stream, so on Windows
+    # PowerShell 5.1 .Content comes back as Byte[]; decode it to text before Trim.
+    $checksumContent = (Invoke-WebRequest -Uri $checksumUrl -UseBasicParsing).Content
+    if ($checksumContent -is [byte[]]) {
+        $checksumContent = [System.Text.Encoding]::UTF8.GetString($checksumContent)
+    }
+    $expected = (($checksumContent.Trim()) -split '\s+')[0].ToLower()
     $actual = (Get-FileHash -Path $zip -Algorithm SHA256).Hash.ToLower()
     if ($actual -ne $expected) {
         throw "checksum mismatch for $asset (expected $expected, got $actual)"

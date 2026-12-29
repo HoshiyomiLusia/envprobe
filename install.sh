@@ -158,7 +158,13 @@ ensure_on_path() {
     install_dir=$1
     case ":${PATH:-}:" in
         *":$install_dir:"*)
-            info "Run: envprobe"
+            found=$(command -v envprobe 2>/dev/null || true)
+            if [ -n "$found" ] && [ "$found" != "${install_dir}/envprobe" ]; then
+                info "Note: a different envprobe is earlier on your PATH (${found})."
+                info "Run this one explicitly, or remove the other: ${install_dir}/envprobe"
+            else
+                info "Run: envprobe"
+            fi
             return
             ;;
     esac
