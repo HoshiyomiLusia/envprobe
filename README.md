@@ -1,6 +1,6 @@
 # envprobe
 
-envprobe scans a machine and lists the developer tools, services, and language runtimes that are installed, with their versions. It's a single, dependency-free binary for macOS, Linux, and Windows.
+Lists installed dev tools and their versions.
 
 ![envprobe output](README-img.svg)
 
@@ -12,7 +12,7 @@ macOS / Linux:
 curl -fsSL https://raw.githubusercontent.com/HoshiyomiLusia/envprobe/main/install.sh | sh
 ```
 
-Windows (PowerShell):
+Windows:
 
 ```powershell
 irm https://raw.githubusercontent.com/HoshiyomiLusia/envprobe/main/install.ps1 | iex
@@ -21,9 +21,9 @@ irm https://raw.githubusercontent.com/HoshiyomiLusia/envprobe/main/install.ps1 |
 ## Usage
 
 ```bash
-envprobe            # scan and print a table
-envprobe --json     # JSON output
-envprobe --help     # all options
+envprobe
+envprobe --json
+envprobe --help
 ```
 
-MIT licensed.
+MIT.
